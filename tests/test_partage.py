@@ -19,7 +19,7 @@ import composants
 import config
 import i18n
 import majauto
-import partager
+from outils import partager
 from rag import base as base_mod
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -314,7 +314,7 @@ class TestInstallateur(unittest.TestCase):
             self.assertEqual(partager.prochaine_version(""), "1.0")
 
     def test_script_inno(self):
-        brut = (RACINE / "installateur.iss").read_bytes()
+        brut = (RACINE / "outils" / "installateur.iss").read_bytes()
         self.assertTrue(brut.startswith(b"\xef\xbb\xbf"), "Inno Setup lit l'UTF-8 avec BOM")
         iss = brut.decode("utf-8-sig")
         self.assertIn("PrivilegesRequired=lowest", iss)

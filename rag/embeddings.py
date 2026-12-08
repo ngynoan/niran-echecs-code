@@ -70,7 +70,7 @@ def _kill_orphan() -> None:
         pid = int(PID_FILE.read_text().strip())
     except (OSError, ValueError):
         return
-    if niran_client._pid_is_ours(pid):
+    if niran_client.pid_is_ours(pid):
         subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, creationflags=NO_WINDOW)
         for _ in range(20):
             if _health() == "off":
@@ -91,7 +91,7 @@ def start(timeout: float = 120) -> None:
             _kill_orphan()
             if _health() != "off":
                 raise EmbeddingError(f"Le port {PORT} est occupé par un autre programme.")
-        exe = niran_client._server_exe()
+        exe = niran_client.server_exe()
         args = [str(exe), "-m", str(NIRAN_DIR / MODEL["name"]), "--embedding", "--host", "127.0.0.1",
                 "--port", str(PORT), "-ngl", "0", "-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1",
                 "--no-webui", "--api-key", API_KEY]

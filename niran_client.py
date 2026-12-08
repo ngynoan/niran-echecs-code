@@ -85,13 +85,13 @@ def install_size() -> int:
     return sum(f["size"] for f in FILES) + sum(z["size"] for z in ENGINES[variant()])
 
 
-def _server_exe() -> Path | None:
+def server_exe() -> Path | None:
     exe = ENGINE_DIR / EXE_NAME
     return exe if exe.exists() else None
 
 
 def installed() -> bool:
-    return bool(_server_exe()) and all((NIRAN_DIR / f["name"]).exists() for f in FILES)
+    return bool(server_exe()) and all((NIRAN_DIR / f["name"]).exists() for f in FILES)
 
 
 def _engine_works(exe: Path, var: str) -> bool:
@@ -131,7 +131,7 @@ def install(progress: Callable[[str], Callable[[int, int], None]] | None = None)
     progress = progress or (lambda label: None)
     NIRAN_DIR.mkdir(parents=True, exist_ok=True)
     try:
-        if not _server_exe():
+        if not server_exe():
             _install_engine(progress)
         for f in FILES:
             if not (NIRAN_DIR / f["name"]).exists():
@@ -159,7 +159,7 @@ _full_gpu = [True]
 _lock = threading.Lock()
 
 
-def _pid_is_ours(pid: int) -> bool:
+def pid_is_ours(pid: int) -> bool:
     # tasklist écrit dans l'encodage de la console (OEM, pas UTF-8 sur un Windows français) : lecture en octets
     out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True,
                          creationflags=NO_WINDOW).stdout or b""
@@ -172,7 +172,7 @@ def _kill_orphan() -> None:
         pid = int(PID_FILE.read_text().strip())
     except (OSError, ValueError):
         return
-    if _pid_is_ours(pid):
+    if pid_is_ours(pid):
         subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, creationflags=NO_WINDOW)
         for _ in range(20):
             if _health() == "off":
@@ -183,7 +183,7 @@ def _kill_orphan() -> None:
 
 def _launch() -> None:
     global _proc
-    exe = _server_exe()
+    exe = server_exe()
     if not installed():
         raise NiranError("Niran n'est pas encore installée : installe-la dans Départ et réglages → Composants (gratuit, une fois).")
     args = [str(exe), "-m", str(NIRAN_DIR / MODEL["name"]),

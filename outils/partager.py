@@ -13,11 +13,11 @@ lancement publie la nouvelle version sur le dépôt public gratuit <ton-compte>/
 installées la proposent au démarrage suivant.
 
 Outils gratuits utilisés : PyInstaller et Inno Setup (jrsoftware.org).
-    python partager.py                       crée l'installateur et publie la mise à jour
-    python partager.py "Nouveautés…"         avec un petit message dans la fenêtre de mise à jour
-    python partager.py --sans-publier        crée seulement l'installateur (rien n'est envoyé)
-    python partager.py --publier             publie tel quel l'installateur créé avec --sans-publier
-    python partager.py --langues             un installateur par langue (version.txt), pour les salons Discord
+    python -m outils.partager                       crée l'installateur et publie la mise à jour
+    python -m outils.partager "Nouveautés…"         avec un petit message dans la fenêtre de mise à jour
+    python -m outils.partager --sans-publier        crée seulement l'installateur (rien n'est envoyé)
+    python -m outils.partager --publier             publie tel quel l'installateur créé avec --sans-publier
+    python -m outils.partager --langues             un installateur par langue (version.txt), pour les salons Discord
 
 Numéros de version : 1.0 pour la première, puis 1.1, 1.2… (version.txt garde la dernière distribuée ; GitHub est
 consulté aussi, la plus récente des deux compte).
@@ -28,17 +28,18 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-import compiler
 import majauto
 from config import NO_WINDOW
+from outils import compiler
 
-RACINE = Path(__file__).resolve().parent
+RACINE = Path(__file__).resolve().parent.parent   # la racine du projet (ce fichier est dans outils/)
+SCRIPT_INNO = Path(__file__).resolve().parent / "installateur.iss"
 NOM_INSTALLATEUR = "Niran Echecs - Installation.exe"   # écrit par installateur.iss (OutputBaseFilename)
 DEPOT_NOM = "niran-echecs"                            # dépôt GitHub public (gratuit) des mises à jour
 PARTAGE_DIR = RACINE / "partage"                      # fichiers temporaires (ignorés, effacés à la fin)
@@ -99,7 +100,7 @@ def nom_installateur_langue(langue: str) -> str:
 def _iscc(compilateur: Path, version: str, depot: str, sortie: Path, *options: str) -> None:
     infos = [f"/DPUBLISHER={depot.split('/')[0]}", f"/DURL=https://github.com/{depot}"] if depot else []
     subprocess.run([str(compilateur), "/Q", f"/DSTAGE={STAGE}", f"/DOUT={sortie}", f"/DVERSION={version}", *infos,
-                    *options, str(RACINE / "installateur.iss")], check=True, creationflags=NO_WINDOW)
+                    *options, str(SCRIPT_INNO)], check=True, creationflags=NO_WINDOW)
 
 
 def construire(version: str, depot: str, sortie: Path) -> Path:
@@ -219,7 +220,7 @@ def publier_existant(depot: str, notes: str) -> int:
     version = VERSION_FICHIER.read_text(encoding="utf-8").strip() if VERSION_FICHIER.exists() else ""
     if not (depot and version and chemin.exists()):
         print("Rien à publier : il faut GitHub connecté (gh auth login) et un installateur créé avec "
-              "« python partager.py --sans-publier ».")
+              "« python -m outils.partager --sans-publier ».")
         return 1
     if derniere_publiee(depot) and _cle(derniere_publiee(depot)) >= _cle(version):
         print(f"La version {version} (ou une plus récente) est déjà publiée.")
@@ -237,7 +238,7 @@ def installateurs_langues(depot: str) -> int:
     """--langues : un installateur par langue pour la version déjà distribuée (version.txt). Rien n'est publié."""
     version = VERSION_FICHIER.read_text(encoding="utf-8").strip() if VERSION_FICHIER.exists() else ""
     if not version:
-        print("Aucune version distribuée (version.txt) : crée d'abord l'installateur avec « python partager.py ».")
+        print("Aucune version distribuée (version.txt) : crée d'abord l'installateur avec « python -m outils.partager ».")
         return 1
     sortie = dossier_telechargements() / "Niran Echecs - installateurs par langue"
     try:
@@ -278,7 +279,7 @@ def main(args: list[str]) -> int:
     print(f"\nPrêt à partager : {chemin}  ({chemin.stat().st_size / 1e6:.0f} Mo, version {version})")
     VERSION_FICHIER.write_text(version + "\n", encoding="utf-8")  # la prochaine sera la suivante
     if depot and sans_publier:
-        print(f"Pas encore publiée : « python partager.py --publier » publiera la version {version} telle quelle.")
+        print(f"Pas encore publiée : « python -m outils.partager --publier » publiera la version {version} telle quelle.")
     if depot and not sans_publier:
         try:
             publier(chemin, version, depot, notes)

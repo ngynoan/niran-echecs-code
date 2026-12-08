@@ -174,7 +174,7 @@ class ServiceParties:
     def importer(self, source: str, pseudo: str) -> dict:
         if source not in PSEUDO_DEFAUT:
             raise sources.SourceError("Site inconnu.")
-        pseudo = sources._pseudo(pseudo)
+        pseudo = sources.pseudo_valide(pseudo)
         parties = sources.chesscom_parties(pseudo)
         self.base.regler(f"pseudo_{source}", pseudo)
         nouvelles = self.enregistrer(parties)

@@ -9,8 +9,8 @@ import chess
 from flask import Blueprint, jsonify, request
 
 import i18n
-from moteur.verdict import chances_blancs, juger
 from coach.explication import faits_stockfish
+from moteur.verdict import chances_blancs, juger
 from ouvertures.livre import livre
 from ouvertures.repertoire import repertoire
 from progres import finales as finales_mod

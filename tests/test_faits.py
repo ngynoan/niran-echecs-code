@@ -188,7 +188,7 @@ class TestEtiquettes(unittest.TestCase):
         self.assertNotIn("roi:expose:blancs", etiquettes_position(b))
 
 
-@unittest.skipUnless(stockfish.installed(), "Stockfish pas installé (python installer.py)")
+@unittest.skipUnless(stockfish.installed(), "Stockfish pas installé (python -m outils.installer)")
 class TestVerdict(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

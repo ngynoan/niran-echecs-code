@@ -71,7 +71,7 @@ def api_reglages():
     svc = services.parties_service()
     if "pseudo_chesscom" in data:
         p = (data["pseudo_chesscom"] or "").strip()
-        svc.base.regler("pseudo_chesscom", sources_parties._pseudo(p) if p else "")
+        svc.base.regler("pseudo_chesscom", sources_parties.pseudo_valide(p) if p else "")
     if "suivi" in data:
         svc.base.regler("suivi", "1" if data["suivi"] else "0")
         if data["suivi"]:

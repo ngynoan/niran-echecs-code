@@ -1,6 +1,6 @@
 """Installe ce qu'il faut au coach d'échecs, dans son dossier data/ (téléchargements vérifiés par SHA-256) :
 Stockfish, puis Niran (moteur llama.cpp + Gemma 4), puis Maia (lc0 + réseaux), puis EmbeddingGemma (bibliothèque).
-Lancer : python installer.py  (--stockfish-seul possible)"""
+Lancer depuis la racine du projet : python -m outils.installer  (--stockfish-seul possible)"""
 
 from __future__ import annotations
 

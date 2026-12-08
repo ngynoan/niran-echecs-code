@@ -1,5 +1,5 @@
 """Vérification du socle : Stockfish évalue une position, Maia joue un coup et Niran répond depuis ce projet.
-Lancer : python verifier.py   (ajoute --sans-niran pour ne tester que Stockfish)"""
+Lancer depuis la racine du projet : python -m outils.verifier   (--sans-niran : Stockfish seulement)"""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def check_stockfish() -> bool:
 
 def check_maia() -> bool:
     if not maia.installed():
-        print("Maia : pas encore installée (python installer.py)")
+        print("Maia : pas encore installée (python -m outils.installer)")
         return False
     with maia.Maia() as m:
         b = chess.Board()
@@ -43,7 +43,7 @@ def check_maia() -> bool:
 
 def check_niran() -> bool:
     if not niran_client.installed():
-        raise niran_client.NiranError("pas encore installée (python installer.py)")
+        raise niran_client.NiranError("pas encore installée (python -m outils.installer)")
     for msg in niran_client.wait_ready():
         print(msg)
     t0 = time.time()

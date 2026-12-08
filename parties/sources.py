@@ -143,7 +143,8 @@ def _get_frais(url: str, accept: str = "application/json") -> tuple[bytes, bool]
     return data, True
 
 
-def _pseudo(p: str) -> str:
+def pseudo_valide(p: str) -> str:
+    """Le pseudo Chess.com nettoyé, ou SourceError s'il ne peut pas en être un."""
     p = (p or "").strip()
     if not p or not all(c.isalnum() or c in "-_" for c in p) or len(p) > 40:
         raise SourceError("Pseudo invalide (lettres, chiffres, - et _ seulement).")
@@ -209,7 +210,7 @@ def _depuis_chesscom(g: dict, pseudo: str) -> Partie | None:
 
 def chesscom_parties(pseudo: str, mois: int = 3) -> list[Partie]:
     """Les parties terminées des `mois` derniers mois d'activité."""
-    pseudo = _pseudo(pseudo)
+    pseudo = pseudo_valide(pseudo)
     archives = json.loads(_get(CHESSCOM + pseudo.lower() + "/games/archives"))["archives"]
     out = []
     for url in archives[-mois:]:
@@ -223,7 +224,7 @@ def chesscom_parties(pseudo: str, mois: int = 3) -> list[Partie]:
 def chesscom_recentes(pseudo: str) -> list[Partie]:
     """Pour le suivi (toutes les 20 s) : les parties terminées des 2 derniers mois d'activité, mais seulement des
     pages qui ont changé depuis la dernière fois (sinon [] : rien à relire ni à analyser)."""
-    pseudo = _pseudo(pseudo)
+    pseudo = pseudo_valide(pseudo)
     archives = json.loads(_get(CHESSCOM + pseudo.lower() + "/games/archives"))["archives"]
     out = []
     for url in archives[-2:]:  # le mois d'avant aussi : une partie finie à minuit pile
@@ -239,12 +240,12 @@ def chesscom_recentes(pseudo: str) -> list[Partie]:
 
 def chesscom_joueur(pseudo: str) -> dict:
     """Le profil public du joueur (API publique, sans mot de passe) : pseudo, avatar, pays, inscription…"""
-    return json.loads(_get(CHESSCOM + _pseudo(pseudo).lower()))
+    return json.loads(_get(CHESSCOM + pseudo_valide(pseudo).lower()))
 
 
 def chesscom_stats(pseudo: str) -> dict:
     """Ses statistiques publiques : classements par cadence (actuel, meilleur, bilan), tactiques, Puzzle Rush."""
-    return json.loads(_get(CHESSCOM + _pseudo(pseudo).lower() + "/stats"))
+    return json.loads(_get(CHESSCOM + pseudo_valide(pseudo).lower() + "/stats"))
 
 
 AVATAR_MAX = 2_000_000
@@ -263,7 +264,7 @@ def chesscom_avatar(url: str) -> bytes:
 
 def chesscom_en_cours(pseudo: str) -> list[dict]:
     """Parties « daily » (par correspondance) en cours : leur position actuelle, pour la garde fair-play."""
-    pseudo = _pseudo(pseudo)
+    pseudo = pseudo_valide(pseudo)
     out = []
     for g in json.loads(_get(CHESSCOM + pseudo.lower() + "/games")).get("games", []):
         blanc = g.get("white", "").rstrip("/").rsplit("/", 1)[-1]

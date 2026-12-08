@@ -1,13 +1,13 @@
 """Compile Niran Échecs en application Windows : « Niran Echecs\\Niran Échecs.exe » (PyInstaller, sans console).
 
-    python compiler.py
+    python -m outils.compiler                  (depuis la racine du projet ; --sans-raccourci possible)
 
 - Le programme (Python, Flask, pywebview, l'interface templates/ + static/, le livre d'ouvertures) est dans
   « Niran Echecs\\ » ; plus besoin de Python pour lancer l'application.
 - Les données restent dans le dossier du projet : data/ (Stockfish, Niran, Maia, base, avatar…) et fiches/.
   L'application les retrouve en remontant depuis son dossier (config._dossier_application).
 - Un raccourci « Niran Échecs » est créé sur le Bureau et dans le menu Démarrer.
-- Après une modification du code ou de l'interface : relancer « python compiler.py ».
+- Après une modification du code ou de l'interface : relancer « python -m outils.compiler ».
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-RACINE = Path(__file__).resolve().parent
+RACINE = Path(__file__).resolve().parent.parent   # la racine du projet (ce fichier est dans outils/)
 NOM = "Niran Échecs"
 DOSSIER = RACINE / "Niran Echecs"           # l'application compilée
 TRAVAIL = RACINE / "build"                  # fichiers temporaires de PyInstaller

@@ -45,7 +45,7 @@ class TestTelechargement(unittest.TestCase):
         self.assertFalse((self.tmp / "evade.txt").exists())
 
 
-@unittest.skipUnless(stockfish.installed(), "Stockfish pas installé (python installer.py)")
+@unittest.skipUnless(stockfish.installed(), "Stockfish pas installé (python -m outils.installer)")
 class TestStockfish(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -87,8 +87,8 @@ class TestNiranClient(unittest.TestCase):
         rien = mock.Mock(stdout=b"INFO\xff: Aucune t\x83che ne correspond.")
         nous = mock.Mock(stdout=b'"niran-echecs-server.exe","123","Console","1","900\xff000 Ko"')
         with mock.patch.object(niran_client.subprocess, "run", side_effect=[rien, nous]):
-            self.assertFalse(niran_client._pid_is_ours(123))
-            self.assertTrue(niran_client._pid_is_ours(123))
+            self.assertFalse(niran_client.pid_is_ours(123))
+            self.assertTrue(niran_client.pid_is_ours(123))
 
     def test_moteur_d_une_autre_session_pas_pret(self):
         # un moteur resté d'une session fermée brutalement a une autre clé : pas « prêt » pour nous
@@ -159,7 +159,7 @@ class TestNiranClient(unittest.TestCase):
         niran_client.PID_FILE.write_text("4242")
         states = iter(["ok"] + ["off"] * 50)  # notre port occupé par une ancienne session, puis libéré
         with mock.patch.object(niran_client, "_health", side_effect=lambda: next(states)), \
-             mock.patch.object(niran_client, "_pid_is_ours", return_value=True):
+             mock.patch.object(niran_client, "pid_is_ours", return_value=True):
             niran_client.start()
         kills = [a for a in self.runs if a and a[0] == "taskkill"]
         self.assertEqual(kills, [["taskkill", "/PID", "4242", "/F"]])
@@ -167,7 +167,7 @@ class TestNiranClient(unittest.TestCase):
 
     def test_pid_d_un_autre_programme_jamais_tue(self):
         niran_client.PID_FILE.write_text("4242")
-        with mock.patch.object(niran_client, "_pid_is_ours", return_value=False):
+        with mock.patch.object(niran_client, "pid_is_ours", return_value=False):
             niran_client._kill_orphan()
         self.assertFalse(any(a[0] == "taskkill" for a in self.runs))
 

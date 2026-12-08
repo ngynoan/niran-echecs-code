@@ -101,7 +101,7 @@ class TestSources(unittest.TestCase):
     def test_pseudo_invalide(self):
         for p in ("", "a b", "../x", "x" * 50):
             with self.assertRaises(sources.SourceError):
-                sources._pseudo(p)
+                sources.pseudo_valide(p)
 
 
 class TestGarde(unittest.TestCase):
