@@ -1,0 +1,19 @@
+# Données du joueur (parties, base, moteurs téléchargés) : jamais dans le dépôt
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Compilation et installateur (compiler.py, partager.py)
+Niran Echecs/
+build/
+partage/
+
+# Médias des annonces (captures, vidéos) : gros fichiers, hors code
+publication/
+
+# Outils locaux
+.claude/
+CLAUDE.md

@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="{{ langue }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Niran Échecs</title>
+  <link rel="stylesheet" href="/static/vendor/chessground/chessground.base.css">
+  <link rel="stylesheet" href="/static/vendor/chessground/chessground.brown.css">
+  <link rel="stylesheet" href="/static/vendor/chessground/chessground.cburnett.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body{% if partage %} data-partage{% endif %}>
+  <header>
+    <h1>Niran Échecs</h1>
+    <nav class="onglets">
+      <button id="o-libre" class="actif">♟ Échiquier</button>
+      <button id="o-ouvertures">📖 Ouvertures</button>
+      <button id="o-parties">📂 Mes parties</button>
+      <button id="o-progres">🎯 Progresser</button>
+      <button id="o-profil">👤 Profil</button>
+    </nav>
+    <div class="depart" id="depart">Position de départ</div>
+    <button class="compte-puce" id="compte-puce" title="Ton compte Chess.com">Se connecter</button>
+    <div class="langue" id="langue" translate="no">
+      <button class="langue-bouton" id="langue-bouton" type="button" aria-haspopup="listbox" aria-expanded="false"
+              aria-controls="langue-menu" title="Langue · Language · Sprache · Taal · Idioma · Язык · 语言 · 言語">
+        <svg class="langue-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/>
+          <path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9s1.3-6.4 3.9-9z"/></svg>
+        <span class="langue-code" id="langue-code">{{ langue|upper }}</span>
+        <svg class="langue-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <ul class="langue-menu" id="langue-menu" role="listbox" aria-label="Langue · Language · Sprache · Taal · Idioma · Язык · 语言 · 言語" translate="no" hidden>
+        {% for code, nom in langues.items() %}
+        <li role="option" class="langue-choix" data-langue="{{ code }}" tabindex="-1"
+            aria-selected="{{ 'true' if code == langue else 'false' }}">
+          <span class="langue-pastille">{{ code|upper }}</span>
+          <span class="langue-noms"><span class="langue-nom">{{ nom }}</span><span class="langue-sous"></span></span>
+          <svg class="langue-coche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </header>
+
+  <div class="fairplay" id="fairplay" hidden></div>
+
+  <section class="vue-ouvertures" id="vue-ouvertures" hidden>
+    <div class="ouv-tete">
+      <nav class="fil-ariane" id="ouv-ariane"></nav>
+      <div class="ouv-titre">
+        <h2 id="ouv-titre">Ouvertures</h2><span class="ouv-compte" id="ouv-compte"></span>
+        <div class="ouv-filtres" id="ouv-filtres">
+          <button data-filtre="tout" class="actif">Toutes</button>
+          <button data-filtre="attaque">⚔️ Attaque</button>
+          <button data-filtre="defense">🛡️ Défense</button>
+        </div>
+        <input id="ouv-recherche" type="search" placeholder="🔍 Chercher une ouverture…" autocomplete="off"
+          spellcheck="false">
+      </div>
+    </div>
+    <p class="ouv-message" id="ouv-message" hidden></p>
+    <div id="ouv-catalogue">
+      <div class="ouv-banniere" id="ouv-priorite" hidden></div>
+      <section class="ouv-bloc" id="ouv-bloc-miennes" hidden>
+        <h3>🔥 Tes ouvertures</h3>
+        <p class="ouv-sous">Les plus jouées dans tes parties Chess.com terminées</p>
+        <div class="ouv-grille grande" id="ouv-miennes"></div>
+      </section>
+      <section class="ouv-bloc" data-bloc="attaque">
+        <h3>⚔️ Attaque <span class="ouv-sous">avec les Blancs</span></h3>
+        <div class="ouv-grille" id="ouv-attaque"></div>
+      </section>
+      <section class="ouv-bloc" data-bloc="defense">
+        <h3>🛡️ Défense contre 1.e4 <span class="ouv-sous">avec les Noirs</span></h3>
+        <div class="ouv-grille" id="ouv-defense-e4"></div>
+      </section>
+      <section class="ouv-bloc" data-bloc="defense">
+        <h3>🛡️ Défense contre 1.d4 <span class="ouv-sous">avec les Noirs</span></h3>
+        <div class="ouv-grille" id="ouv-defense-d4"></div>
+      </section>
+      <section class="ouv-bloc" data-bloc="defense">
+        <h3>🛡️ Défense contre les autres premiers coups <span class="ouv-sous">avec les Noirs (1.c4, 1.Cf3…)</span></h3>
+        <div class="ouv-grille" id="ouv-defense-autres"></div>
+      </section>
+    </div>
+    <div class="ouv-fiche" id="ouv-fiche" hidden></div>
+  </section>
+
+  <section class="vue-parties" id="vue-parties" hidden>
+    <div class="carte import">
+      <h2>Importer mes parties terminées</h2>
+      <div class="sources">
+        <label>Chess.com
+          <span class="ligne"><input id="pseudo-chesscom" placeholder="pseudo" spellcheck="false">
+            <button id="b-import-chesscom">Importer</button></span>
+        </label>
+      </div>
+      <label class="case-a-cocher"><input type="checkbox" id="suivi">
+        Suivre mes nouvelles parties : débrief prêt peu après la fin de la partie</label>
+      <p class="note-fairplay">🔒 Fair-play : jamais le coach pendant une partie en cours contre un humain.
+        Chess.com ne montre pas les parties en direct : ferme le coach avant de jouer une partie en direct. Pour
+        tes parties « daily » en cours, leur position est bloquée automatiquement. Le coaching en direct reste
+        permis sur cet échiquier, contre Maia, ou en analyse.</p>
+      <p class="avancement" id="avancement"></p>
+    </div>
+    <div class="carte repertoire" id="repertoire">
+      <h2>Mon répertoire d'ouvertures</h2>
+      <p class="petit">D'après tes parties importées. Précision : tes 12 premiers coups, d'après l'analyse de
+        Stockfish (parties analysées seulement). Clique sur une faute pour la revoir dans sa partie.</p>
+      <div class="repertoire-camps">
+        <div><h3><span class="pion blancs"></span>Avec les Blancs</h3><div id="repertoire-blancs"></div></div>
+        <div><h3><span class="pion noirs"></span>Avec les Noirs</h3><div id="repertoire-noirs"></div></div>
+      </div>
+    </div>
+    <div class="carte liste">
+      <h2>Mes parties</h2>
+      <table id="liste-parties"></table>
+      <p class="vide" id="liste-vide">Aucune partie : importe-les depuis Chess.com.</p>
+    </div>
+  </section>
+
+  <section class="vue-progres" id="vue-progres" hidden>
+    <div class="ouv-tete prog-tete">
+      <nav class="fil-ariane"><span>Niran Échecs</span> › <span>Progresser</span></nav>
+      <div class="ouv-titre"><h2>Progresser</h2><span class="ouv-compte" id="plan-semaine"></span></div>
+    </div>
+    <div class="prog-stats" id="prog-stats"></div>
+    <div class="prog-haut">
+      <div class="carte plan">
+        <div class="plan-tete"><h2 id="plan-titre">Aujourd'hui</h2><span class="plan-avance" id="plan-avance"></span></div>
+        <div class="plan-barre"><i id="plan-barre"></i></div>
+        <div class="plan-semaine" id="plan-frise"></div>
+        <div class="plan-taches" id="plan-jours"></div>
+      </div>
+      <div class="carte exos">
+        <h2>Exercices tirés de tes fautes</h2>
+        <div class="exos-chiffre" id="exos-chiffre"></div>
+        <p class="petit" id="exercices-bilan"></p>
+        <button id="b-exercices">🧩 Faire les exercices du jour</button>
+        <div id="exos-motifs"></div>
+      </div>
+    </div>
+    <div class="colonnes">
+      <div class="carte profil">
+        <h2>Mon profil</h2>
+        <div id="profil"></div>
+      </div>
+      <div class="carte">
+        <h2>Finales à connaître <span class="petit" id="finales-compte"></span></h2>
+        <div class="finales-grille" id="finales"></div>
+      </div>
+    </div>
+    <div class="carte discussion">
+      <h2>Discuter avec Niran</h2>
+      <div class="fil" id="fil"><p class="petit">Pose une question sur les échecs : un principe, une ouverture, une
+        finale, ta progression… Niran s'appuie sur tes fiches et ton profil.</p></div>
+      <form id="f-question" class="ligne">
+        <input id="question" placeholder="Par exemple : comment jouer contre la défense sicilienne ?" autocomplete="off">
+        <button>Envoyer</button>
+      </form>
+      <label class="case-a-cocher"><input type="checkbox" id="question-position">
+        À propos de la position affichée sur l'échiquier</label>
+    </div>
+    <div class="carte fiche-lue" id="fiche-lue" hidden>
+      <div class="debrief-tete"><h2 id="fiche-titre"></h2><button id="b-fiche-fermer">✕</button></div>
+      <div id="fiche-texte"></div>
+    </div>
+  </section>
+
+  <section class="vue-profil" id="vue-profil" hidden>
+    <!-- Pas encore de compte lié : connexion par le pseudo -->
+    <div class="connexion" id="compte-connexion" hidden>
+      <div class="connexion-carte">
+        <div class="connexion-logo">♞</div>
+        <h2>Connecte ton compte Chess.com</h2>
+        <p>Niran suit ton compte : il importe tes parties terminées, les analyse et tient ton profil à jour. Ici :
+          tes classements, tes records et plein de détails sur ta façon de jouer.</p>
+        <form class="connexion-form" id="f-connexion">
+          <input id="compte-pseudo" placeholder="Ton pseudo Chess.com" autocomplete="off" spellcheck="false">
+          <button class="ouv-go" id="b-compte-chercher">Continuer →</button>
+        </form>
+        <div class="connexion-apercu" id="compte-apercu" hidden></div>
+        <p class="connexion-note">🔒 Pas de mot de passe : Niran ne le demande et ne le garde jamais. Il lit
+          seulement tes données publiques (celles que tout le monde voit sur ton profil), avec l'API publique de
+          Chess.com.</p>
+      </div>
+    </div>
+    <!-- Compte lié : la page du compte -->
+    <div class="compte" id="compte-page" hidden>
+      <div class="compte-banniere" id="compte-banniere"></div>
+      <p class="ouv-message" id="compte-erreur" hidden></p>
+      <div class="compte-cadences" id="compte-cadences"></div>
+      <div class="compte-extras" id="compte-extras"></div>
+      <div class="ouv-bloc compte-local">
+        <h3>📈 D'après tes parties importées <span class="ouv-sous" id="compte-local-sous"></span></h3>
+        <div id="compte-local"></div>
+      </div>
+    </div>
+  </section>
+
+  <main id="vue-libre">
+    <section class="plateau">
+      <div class="evalbar" id="evalbar" title="Chances de gain des Blancs">
+        <div class="evalbar-blanc" id="evalbar-blanc"></div>
+        <span class="evalbar-texte" id="evalbar-texte">0.0</span>
+      </div>
+      <div class="board-zone">
+        <div id="board"></div>
+        <div class="promotion" id="promotion" hidden>
+          <p>Transformer le pion en :</p>
+          <div class="promotion-choix" id="promotion-choix"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panneau">
+      <div class="barre-outils">
+        <button id="b-debut" title="Début (Début)">⏮</button>
+        <button id="b-prec" title="Coup précédent (←)">◀</button>
+        <button id="b-suiv" title="Coup suivant (→)">▶</button>
+        <button id="b-fin" title="Dernier coup (Fin)">⏭</button>
+        <button id="b-annuler" title="Annuler le dernier coup (Ctrl+Z)">↶ Annuler</button>
+        <button id="b-retourner" title="Retourner l'échiquier (F)">⇅</button>
+      </div>
+
+      <div class="carte debrief" id="debrief" hidden>
+        <div class="debrief-tete">
+          <h2 id="debrief-titre">Débrief</h2>
+          <span>
+            <button id="b-partie-retour" hidden title="Revenir à la partie (la variante jouée est oubliée)">↩ La partie</button>
+            <button id="b-liste" title="Retour à la liste des parties">✕</button>
+          </span>
+        </div>
+        <p class="debrief-infos" id="debrief-infos"></p>
+        <p class="debrief-ouverture" id="debrief-ouverture"></p>
+        <svg class="courbe" id="courbe" viewBox="0 0 400 70" preserveAspectRatio="none"></svg>
+        <ul class="phrases" id="debrief-phrases"></ul>
+        <div class="classes" id="debrief-classes"></div>
+        <div class="moments" id="debrief-moments"></div>
+      </div>
+
+      <div class="carte mode" id="mode" hidden>
+        <div class="debrief-tete"><h2 id="mode-titre"></h2><button id="b-mode-fermer" title="Quitter">✕</button></div>
+        <p id="mode-texte"></p>
+        <div class="ligne" id="mode-actions"></div>
+      </div>
+
+      <div class="statut" id="statut">Les Blancs jouent.</div>
+
+      <div class="carte livre" id="livre">
+        <div class="livre-tete">
+          <h2>📖 <span id="livre-nom">Ouverture</span></h2>
+          <span class="petit" id="livre-etat"></span>
+        </div>
+        <div class="livre-coups" id="livre-coups"></div>
+        <div class="entrainement" id="entrainement-actif" hidden>
+          <span id="entrainement-texte"></span>
+          <button id="b-entrainement-stop">Arrêter</button>
+        </div>
+      </div>
+
+      <div class="carte verdict" id="verdict">
+        <p class="vide">Joue un coup : Stockfish le juge, et chaque coup est expliqué (ce qu'il apporte, ce qu'il
+          coûte).</p>
+      </div>
+
+      <div class="carte niran" id="niran" hidden>
+        <h2>Niran <span class="niran-etat" id="niran-etat"></span></h2>
+        <div id="niran-texte"></div>
+        <div id="niran-pourquoi"></div>
+        <button id="b-pourquoi" hidden>🤔 Pourquoi le meilleur coup est meilleur ?</button>
+      </div>
+
+      <div class="carte faits" id="carte-faits" hidden>
+        <h2>Ce que le coup apporte / coûte</h2>
+        <ul id="faits"><li class="vide">—</li></ul>
+      </div>
+
+      <div class="carte coups" id="carte-coups" hidden>
+        <h2>Coups</h2>
+        <ol id="coups"></ol>
+      </div>
+
+      <details class="carte reglages" open>
+        <summary>Départ et réglages</summary>
+        <label>Niveau
+          <select id="niveau">
+            <option value="debutant">Débutant (l'essentiel)</option>
+            <option value="avance">Avancé (tout, en pions)</option>
+          </select>
+        </label>
+        <label class="case-a-cocher"><input type="checkbox" id="auto-niran" checked>
+          Niran explique chaque coup</label>
+        <fieldset class="choix-entrainement" id="maia-choix">
+          <legend>Jouer contre Maia</legend>
+          <p class="petit">Maia joue comme un humain du niveau choisi (ses coups viennent de millions de parties
+            réelles). Ici, sur ton échiquier, le coaching est permis.</p>
+          <p class="petit" id="maia-classement"></p>
+          <span class="ligne">
+            <select id="maia-niveau" title="Niveau de Maia (échelle de classement Lichess)"></select>
+            <select id="maia-couleur">
+              <option value="blancs">avec les Blancs</option>
+              <option value="noirs">avec les Noirs</option>
+              <option value="hasard">couleur au hasard</option>
+            </select>
+          </span>
+          <span class="ligne">
+            <select id="maia-coach" title="À la fin : rien n'est montré pendant la partie (comme sur Chess.com), puis
+              le verdict de chacun de tes coups">
+              <option value="direct">Coaching en direct</option>
+              <option value="fin">Coaching à la fin</option>
+            </select>
+            <button id="b-maia">▶ Jouer</button>
+          </span>
+        </fieldset>
+        <button id="b-vers-ouvertures" class="large">📖 Partir d'une ouverture ou s'entraîner dessus →</button>
+        <label>Partir d'une position (FEN)
+          <span class="ligne"><input id="fen" placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1">
+            <button id="b-fen">Charger</button></span>
+        </label>
+        <span class="ligne">
+          <button id="b-nouvelle">Nouvelle partie</button>
+          <button id="b-copier">Copier la FEN</button>
+        </span>
+        <div class="composants-ligne">
+          <span class="petit" id="composants-resume"></span>
+          <button id="b-composants" class="lien">🧩 Composants</button>
+        </div>
+        {% if partage %}<p class="petit version-app"><span>Mises à jour automatiques</span> ·
+          <span translate="no">v{{ version }}</span></p>{% endif %}
+      </details>
+    </aside>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- Composants : Stockfish, Niran, Maia, bibliothèque (téléchargés une fois, sur un clic) -->
+  <dialog class="fenetre" id="fenetre-composants" aria-labelledby="composants-titre">
+    <div class="fenetre-logo">🧩</div>
+    <h2 id="composants-titre">Installer les composants</h2>
+    <p class="fenetre-texte">Niran Échecs a besoin de ces programmes gratuits. Ils sont téléchargés une seule fois,
+      depuis leurs sites officiels, et vérifiés avant d'être utilisés.</p>
+    <ul class="composants-liste" id="composants-liste"></ul>
+    <div class="fenetre-progres" id="composants-progres" hidden>
+      <div class="barre"><div class="barre-remplie" id="composants-barre"></div></div>
+      <p class="petit" id="composants-texte"></p>
+    </div>
+    <p class="fenetre-erreur" id="composants-erreur" hidden></p>
+    <div class="fenetre-boutons">
+      <button id="b-composants-plus-tard">Plus tard</button>
+      <button class="ouv-go" id="b-composants-installer">Installer</button>
+    </div>
+  </dialog>
+
+  <!-- Mise à jour de la copie partagée (comme Discord : proposée au démarrage, jamais imposée) -->
+  <dialog class="fenetre" id="fenetre-maj" aria-labelledby="maj-titre">
+    <div class="fenetre-logo">⬆</div>
+    <h2 id="maj-titre">Nouvelle version disponible</h2>
+    <p class="fenetre-texte" id="maj-texte"></p>
+    <p class="fenetre-notes" id="maj-notes" translate="no" hidden></p>
+    <div class="fenetre-progres" id="maj-progres" hidden>
+      <div class="barre"><div class="barre-remplie" id="maj-barre"></div></div>
+      <p class="petit" id="maj-etat"></p>
+    </div>
+    <div class="fenetre-boutons" id="maj-boutons">
+      <button id="b-maj-plus-tard">Plus tard</button>
+      <button class="ouv-go" id="b-maj">Mettre à jour</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

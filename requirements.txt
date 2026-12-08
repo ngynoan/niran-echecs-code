@@ -1,0 +1,4 @@
+chess
+sqlite-vec
+flask
+pywebview
