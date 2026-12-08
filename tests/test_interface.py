@@ -1,4 +1,4 @@
-"""Interface : la police est celle qui a été vérifiée au téléchargement, servie localement (aucune ressource
+﻿"""Interface : la police est celle qui a été vérifiée au téléchargement, servie localement (aucune ressource
 extérieure chargée par la page)."""
 
 from __future__ import annotations
@@ -12,6 +12,18 @@ import app as serveur
 
 RACINE = Path(__file__).resolve().parent.parent
 POLICES = RACINE / "static" / "vendor" / "fonts"
+MODULES = RACINE / "static" / "js"
+
+
+def script() -> str:
+    """Tout le script de la page (les modules de static/js) mis bout à bout."""
+    return "\n".join(p.read_text(encoding="utf-8") for p in sorted(MODULES.glob("*.js")))
+
+
+def importes(js: str) -> list[tuple[str, str]]:
+    """Les noms importés par un module : [(nom, chemin du module)]."""
+    return [(n.strip(), source) for liste, source in re.findall(r"^import\s*\{([^}]*)\}\s*from\s*'([^']+)';", js, re.M)
+            for n in liste.split(",") if n.strip()]
 EMPREINTES = {
     "PlusJakartaSans-wght.ttf": "89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8",
     "OFL.txt": "995c7199cab65954f545996326755daee7b63cc6b42b06c13da1f9502ab08a99",
@@ -36,25 +48,46 @@ class TestInterface(unittest.TestCase):
         """Chaque $('id') du script existe dans la page (ou est créé par le script lui-même) : un élément retiré
         de la page sans retoucher le script ferait planter un bouton."""
         page = serveur.app.test_client().get("/").get_data(as_text=True)
-        js = (RACINE / "static" / "app.js").read_text(encoding="utf-8")
+        js = script()
         ids = set(re.findall(r"\$\('([\w-]+)'\)", js))
         self.assertGreater(len(ids), 50)
         manquants = sorted(i for i in ids if f'id="{i}"' not in page and f'id="{i}"' not in js)
         self.assertEqual(manquants, [])
 
     def test_pas_de_nom_declare_deux_fois(self):
-        """Deux « function x » (ou let/const) de même nom au premier niveau : le navigateur refuse TOUT le script."""
-        js = (RACINE / "static" / "app.js").read_text(encoding="utf-8")
-        noms = re.findall(r"^(?:async\s+)?function\s+(\w+)|^(?:let|const|var)\s+(\w+)", js, re.M)
-        noms = [a or b for a, b in noms]
-        self.assertGreater(len(noms), 50)
-        self.assertEqual(sorted({n for n in noms if noms.count(n) > 1}), [])
+        """Deux « function x » (ou let/const, ou un nom importé) de même nom au premier niveau d'un module : le
+        navigateur refuse TOUT le script."""
+        total = 0
+        for p in MODULES.glob("*.js"):
+            js = p.read_text(encoding="utf-8")
+            noms = re.findall(r"^(?:export\s+)?(?:async\s+)?function\s+([\w$]+)|^(?:export\s+)?(?:let|const|var)\s+([\w$]+)",
+                              js, re.M)
+            noms = [a or b for a, b in noms] + [n for n, _ in importes(js)]
+            total += len(noms)
+            self.assertEqual(sorted({n for n in noms if noms.count(n) > 1}), [], p.name)
+        self.assertGreater(total, 150)
+
+    def test_modules_relies(self):
+        """La page charge le module d'entrée ; chaque nom importé d'un module est bien exporté par lui (sinon le
+        navigateur refuse toute la page, sans autre message qu'une erreur dans la console)."""
+        page = serveur.app.test_client().get("/").get_data(as_text=True)
+        self.assertIn('<script type="module" src="/static/js/main.js"></script>', page)
+        exports = {}
+        for p in MODULES.glob("*.js"):
+            exports[p.name] = set(re.findall(r"^export\s+(?:async\s+)?(?:function|const|let)\s+([\w$]+)",
+                                             p.read_text(encoding="utf-8"), re.M))
+        for p in MODULES.glob("*.js"):
+            for nom, source in importes(p.read_text(encoding="utf-8")):
+                if source.startswith("./"):
+                    self.assertIn(nom, exports.get(source[2:], set()), f"{p.name} importe {nom} de {source}")
+                else:
+                    self.assertTrue((RACINE / source.lstrip("/")).is_file(), source)
 
     def test_pas_de_bouton_indice_sur_l_echiquier(self):
         """Retiré (dans toutes les langues) : ni bouton « 💡 Indice » dans la barre de l'échiquier, ni touche I,
         ni flèche du meilleur coup à la demande. L'indice des exercices (sans donner le coup) reste."""
         page = serveur.app.test_client().get("/").get_data(as_text=True)
-        js = (RACINE / "static" / "app.js").read_text(encoding="utf-8")
+        js = script()
         barre = page.split('class="barre-outils"')[1].split("</div>")[0]
         self.assertNotIn("Indice", barre)
         self.assertNotIn("b-indice", page + js)
