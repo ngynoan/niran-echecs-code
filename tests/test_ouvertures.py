@@ -20,6 +20,7 @@ from ouvertures.traduction import traduire
 from parties import sources
 from rag.indexation import FICHES_DIR
 from tests.test_parties import PARTIE_CC
+from serveur import services
 
 EMPREINTES = {  # SHA-256 des fichiers de la base Lichess (commit 48a8c0e, CC0)
     "a.tsv": "3282e4c9155289a29224f9a85fba0decb46efa35c2fa5e39662d2ac48fb0f793",
@@ -228,8 +229,8 @@ class TestAPIOuvertures(unittest.TestCase):
         cls.c = serveur.app.test_client()
 
     def setUp(self):
-        serveur.garde.mettre_a_jour("chesscom", [])
-        self.addCleanup(serveur.garde.mettre_a_jour, "chesscom", [])
+        services.garde.mettre_a_jour("chesscom", [])
+        self.addCleanup(services.garde.mettre_a_jour, "chesscom", [])
 
     def test_etat_et_jouer(self):
         e = self.c.post("/api/etat", json={"coups": ucis("e4", "e6")}).get_json()
@@ -254,7 +255,7 @@ class TestAPIOuvertures(unittest.TestCase):
         self.assertEqual(self.c.get("/api/livre/lignes?famille=Rien").status_code, 400)
 
     def test_debrief_et_repertoire(self):
-        svc = serveur.parties_service()
+        svc = services.parties_service()
         p = sources._depuis_chesscom(PARTIE_CC, "ChLiannn")
         svc.enregistrer([p])
         r = self.c.get(f"/api/partie?id={p.id}").get_json()
@@ -267,7 +268,7 @@ class TestAPIOuvertures(unittest.TestCase):
         self.assertIn("Partie du pion roi", [g["famille"] for g in rep["blancs"]])
 
     def test_fairplay(self):
-        serveur.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
+        services.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
                                                  "fen": chess.STARTING_FEN, "adversaire": "Rival"}])
         for url, data in [("/api/livre", {"coups": []}), ("/api/livre/coup", {"coups": ucis("e4")})]:
             self.assertEqual(self.c.post(url, json=data).status_code, 423, url)

@@ -13,6 +13,7 @@ from ouvertures.catalogue import FAITS_PAR_COUP, NB_VARIANTES, catalogue, fiche,
 from ouvertures.catalogue import variantes as toutes_variantes
 from ouvertures.livre import livre
 from rag.indexation import lire_fiches
+from serveur import services
 
 
 def groupe_rep(famille_en: str, **autres) -> dict:
@@ -169,8 +170,8 @@ class TestAPICatalogue(unittest.TestCase):
         cls.c = serveur.app.test_client()
 
     def setUp(self):
-        serveur.garde.mettre_a_jour("chesscom", [])
-        self.addCleanup(serveur.garde.mettre_a_jour, "chesscom", [])
+        services.garde.mettre_a_jour("chesscom", [])
+        self.addCleanup(services.garde.mettre_a_jour, "chesscom", [])
 
     def test_routes(self):
         r = self.c.get("/api/ouvertures/catalogue").get_json()
@@ -192,7 +193,7 @@ class TestAPICatalogue(unittest.TestCase):
             self.assertIn(f'id="{id_}"', page)
 
     def test_fairplay(self):
-        serveur.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
+        services.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
                                                  "fen": chess.STARTING_FEN, "adversaire": "Rival"}])
         for url in ("/api/ouvertures/catalogue", "/api/ouvertures/fiche?famille=French Defense&camp=noirs"):
             self.assertEqual(self.c.get(url).status_code, 423, url)

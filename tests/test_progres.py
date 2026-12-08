@@ -22,6 +22,8 @@ from progres import finales, plan
 from progres.exercices import Exercices
 from progres.profil import profil
 from rag.base import Base
+from serveur import niran as niran_srv
+from serveur import services
 
 # 1.e4 e5 2.Dh5 Cc6 3.Fc4 : les Noirs ont joué 3…Cf6?? (Dxf7#) ; il fallait 3…g6 (ou De7)
 B = chess.Board()
@@ -206,9 +208,9 @@ class TestAPIProgres(unittest.TestCase):
         serveur.fermer()
 
     def setUp(self):
-        serveur.garde.mettre_a_jour("chesscom", [])
-        self.addCleanup(serveur.garde.mettre_a_jour, "chesscom", [])
-        noter(serveur.rag_service().base)
+        services.garde.mettre_a_jour("chesscom", [])
+        self.addCleanup(services.garde.mettre_a_jour, "chesscom", [])
+        noter(services.rag_service().base)
 
     def test_progres(self):
         r = self.c.get("/api/progres").get_json()
@@ -254,13 +256,13 @@ class TestAPIProgres(unittest.TestCase):
             consigne = cj.call_args[0][0][-1]["content"]
             self.assertIn("Meilleur coup selon Stockfish", consigne)  # faits de la position demandée
         with mock.patch.object(niran_client, "status", return_value={**NIRAN_PRETE, "running": False}), \
-             mock.patch.object(serveur, "_reveiller"):
+             mock.patch.object(niran_srv, "reveiller"):
             r = self.c.post("/api/discussion", json={"question": "Le clouage ?"}).get_json()
             self.assertEqual(r["source"], "fiches")
         self.assertEqual(self.c.post("/api/discussion", json={"question": " "}).status_code, 400)
 
     def test_fairplay(self):
-        serveur.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
+        services.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
                                                  "fen": chess.STARTING_FEN, "adversaire": "Rival"}])
         for url in ("/api/progres", "/api/exercices", f"/api/exercices/indice?fen={FEN}",
                     "/api/fiche?id=controle_du_centre"):

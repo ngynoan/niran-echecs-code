@@ -13,6 +13,7 @@ from parties import compte as compte_mod
 from parties import sources
 from parties.compte import Compte, details, type_image
 from rag.base import Base
+from serveur import services
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 
@@ -225,11 +226,11 @@ class TestAPICompte(_AvecSite, unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp(prefix="niran_compte_api_"))
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
         # le compte de l'application, sur la base de test et un dossier d'avatar temporaire
-        serveur._compte = Compte(serveur.rag_service().base, self.dir / "compte")
+        services._compte = Compte(services.rag_service().base, self.dir / "compte")
         self.addCleanup(setattr, serveur, "_compte", None)
-        self.addCleanup(serveur._compte.delier)
-        serveur.garde.mettre_a_jour("chesscom", [])
-        self.addCleanup(serveur.garde.mettre_a_jour, "chesscom", [])
+        self.addCleanup(services._compte.delier)
+        services.garde.mettre_a_jour("chesscom", [])
+        self.addCleanup(services.garde.mettre_a_jour, "chesscom", [])
 
     def test_parcours(self):
         self.assertIsNone(self.c.get("/api/compte").get_json()["compte"])
@@ -262,7 +263,7 @@ class TestAPICompte(_AvecSite, unittest.TestCase):
 
     def test_visible_pendant_une_partie(self):
         """Le profil n'est pas un conseil : il reste ouvert pendant une partie en direct."""
-        serveur.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
+        services.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
                                                  "fen": "8/8/8/8/8/8/8/K6k w - - 0 1", "adversaire": "Rival"}])
         self.assertEqual(self.c.get("/api/compte").status_code, 200)
 

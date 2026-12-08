@@ -19,6 +19,7 @@ from parties.fairplay import Garde
 from parties.service import ServiceParties
 from parties.sources import Partie
 from rag.base import Base
+from serveur import services
 
 
 class TestChoix(unittest.TestCase):
@@ -120,10 +121,10 @@ class TestAPIMaia(unittest.TestCase):
         cls.c = serveur.app.test_client()
 
     def setUp(self):
-        serveur.garde.mettre_a_jour("chesscom", [])
-        self.addCleanup(serveur.garde.mettre_a_jour, "chesscom", [])
+        services.garde.mettre_a_jour("chesscom", [])
+        self.addCleanup(services.garde.mettre_a_jour, "chesscom", [])
         self.fausse = FausseMaia()
-        p = mock.patch.object(serveur, "maia", return_value=self.fausse)
+        p = mock.patch.object(services, "maia", return_value=self.fausse)
         p.start()
         self.addCleanup(p.stop)
 
@@ -149,7 +150,7 @@ class TestAPIMaia(unittest.TestCase):
         self.assertEqual(r["installee"], maia.installed())
 
     def test_fairplay(self):
-        serveur.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
+        services.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "x", "temps_reel": True,
                                                   "fen": chess.STARTING_FEN, "adversaire": "Rival"}])
         self.assertEqual(self.c.get("/api/maia").status_code, 423)
         self.assertEqual(self.c.post("/api/maia/coup", json={"coups": [], "niveau": 1500}).status_code, 423)

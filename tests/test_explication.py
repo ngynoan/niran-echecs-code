@@ -12,6 +12,7 @@ import niran_client
 from coach.explication import expliquer, repli
 from moteur.stockfish import Line
 from moteur.verdict import Verdict
+from serveur import niran as niran_srv
 
 # 1.e4 e5 2.Dh5 Cc6 3.Fc4 Cf6?? (permet Dxf7#)
 B = chess.Board()
@@ -225,8 +226,8 @@ class TestAPIExplication(unittest.TestCase):
         serveur.fermer()
 
     def setUp(self):
-        serveur._explications.clear()
-        serveur._reveil.update(en_cours=False, erreur="")
+        niran_srv._explications.clear()
+        niran_srv._reveil.update(en_cours=False, erreur="")
         p = mock.patch.object(niran_client, "start", side_effect=AssertionError("vraie Niran lancée !"))
         p.start()
         self.addCleanup(p.stop)
@@ -248,7 +249,7 @@ class TestAPIExplication(unittest.TestCase):
 
     def test_pas_prete_reveil_et_repli(self):
         with self._status(True, False), mock.patch.object(niran_client, "installed", return_value=True), \
-             mock.patch.object(serveur, "_reveiller") as rev:
+             mock.patch.object(niran_srv, "reveiller") as rev:
             r = self.post({"fen": B.fen(), "uci": "g8f6"})
         rev.assert_called_once()
         self.assertTrue(r["attente_niran"])

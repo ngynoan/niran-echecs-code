@@ -20,6 +20,8 @@ from parties.fairplay import FairPlay, Garde
 from parties.service import ServiceParties
 from rag.base import Base
 from moteur.stockfish import Engine
+from serveur import services
+from serveur import niran as niran_srv
 
 PGN_BERGER = """[Event "Live Chess"]
 [Site "Chess.com"]
@@ -237,17 +239,17 @@ class TestAPIParties(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        serveur.garde.mettre_a_jour("chesscom", [])
+        services.garde.mettre_a_jour("chesscom", [])
         serveur.fermer()
 
     def setUp(self):
-        serveur.garde.mettre_a_jour("chesscom", [])
-        svc = serveur.parties_service()
+        services.garde.mettre_a_jour("chesscom", [])
+        svc = services.parties_service()
         self.p = sources._depuis_chesscom(PARTIE_CC, "ChLiannn")
         svc.enregistrer([self.p])
 
     def test_debrief(self):
-        svc = serveur.parties_service()
+        svc = services.parties_service()
         with mock.patch("parties.analyse.DEPTH_PARTIE", 10):
             svc.analyser_maintenant(self.p.id)
         r = self.c.get(f"/api/partie?id={self.p.id}").get_json()
@@ -263,7 +265,7 @@ class TestAPIParties(unittest.TestCase):
     def test_explication_du_debrief_reprend_le_verdict_enregistre(self):
         import niran_client
 
-        svc = serveur.parties_service()
+        svc = services.parties_service()
         svc.analyser_maintenant(self.p.id)
         d = svc.partie(self.p.id)["analyse"][5]  # 3… Cf6??
         # on « falsifie » le meilleur coup enregistré : l'explication doit suivre l'analyse, pas une nouvelle recherche
@@ -271,7 +273,7 @@ class TestAPIParties(unittest.TestCase):
             a = svc.partie(self.p.id)["analyse"]
             a[5]["meilleur"], a[5]["meilleur_uci"], a[5]["ligne"] = "De7", "d8e7", ["De7"]
             c.execute("UPDATE parties SET analyse = ? WHERE id = ?", (json.dumps(a), self.p.id))
-        serveur._explications.clear()
+        niran_srv._explications.clear()
         rep = {"resume": "Cf6 laisse Dxf7#.", "points": [], "conseil": "Regarde les menaces."}
         with mock.patch.object(niran_client, "start", side_effect=AssertionError("vraie Niran !")), \
              mock.patch.object(niran_client, "status", return_value={"installed": True, "running": True,
@@ -289,7 +291,7 @@ class TestAPIParties(unittest.TestCase):
         self.assertEqual(self.c.get("/api/partie?id=chesscom:rien").status_code, 400)
 
     def test_fairplay_coupe_le_coaching(self):
-        serveur.garde.mettre_a_jour("chesscom", [_en_direct(adversaire="Rival")])
+        services.garde.mettre_a_jour("chesscom", [_en_direct(adversaire="Rival")])
         fen = chess.STARTING_FEN
         for url, data in [("/api/juger", {"fen": fen, "uci": "e2e4"}), ("/api/analyse", {"fen": fen}),
                           ("/api/expliquer", {"fen": fen, "uci": "e2e4"}), ("/api/jouer", {"coups": [], "uci": "e2e4"}),
@@ -302,13 +304,13 @@ class TestAPIParties(unittest.TestCase):
         etat = self.c.get("/api/parties/etat").get_json()
         self.assertEqual(etat["direct"], {"site": "Chess.com", "adversaire": "Rival"})
         self.assertNotIn("fen", json.dumps(etat["direct"]))  # rien sur la position
-        serveur.garde.mettre_a_jour("chesscom", [])  # partie finie : tout revient
+        services.garde.mettre_a_jour("chesscom", [])  # partie finie : tout revient
         self.assertEqual(self.c.post("/api/juger", json={"fen": fen, "uci": "e2e4"}).status_code, 200)
 
     def test_fairplay_correspondance(self):
         b = chess.Board()
         b.push_san("e4")
-        serveur.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "u", "temps_reel": False,
+        services.garde.mettre_a_jour("chesscom", [{"source": "chesscom", "id": "u", "temps_reel": False,
                                                   "fen": b.fen()}])
         r = self.c.post("/api/analyse", json={"fen": b.fen()})
         self.assertEqual(r.status_code, 423)

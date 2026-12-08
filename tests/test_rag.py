@@ -21,6 +21,8 @@ from rag.base import DIM, Base
 from rag.indexation import indexer, lire_fiches
 from rag.recherche import RAG, rechercher
 from tests.test_explication import B, M, V_GAFFE
+from serveur import services
+from serveur import niran as niran_srv
 
 
 def _vecteur(texte: str) -> list[float]:
@@ -146,21 +148,21 @@ class TestAPI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp(prefix="niran_rag_api_"))
-        cls.ancien = serveur._rag
-        serveur._rag = RAG(Base(cls.dir / "api.db"), None)
-        serveur._rag.indexer()
+        cls.ancien = services._rag
+        services._rag = RAG(Base(cls.dir / "api.db"), None)
+        services._rag.indexer()
         cls.c = serveur.app.test_client()
 
     @classmethod
     def tearDownClass(cls):
-        serveur._rag.base.fermer()
-        serveur._rag = cls.ancien
+        services._rag.base.fermer()
+        services._rag = cls.ancien
         serveur.fermer()
         shutil.rmtree(cls.dir, ignore_errors=True)
 
     def setUp(self):
-        serveur._explications.clear()
-        base = serveur._rag.base
+        niran_srv._explications.clear()
+        base = services._rag.base
         with base.tx() as c:
             c.execute("DELETE FROM erreurs")
             c.execute("DELETE FROM retours")
@@ -185,18 +187,18 @@ class TestAPI(unittest.TestCase):
     def test_gaffe_memorisee(self):
         self.post("/api/juger", {"fen": B.fen(), "uci": "g8f6"})
         self.post("/api/juger", {"fen": B.fen(), "uci": "g8f6"})  # pas de doublon
-        lignes = serveur._rag.base.c.execute("SELECT * FROM erreurs").fetchall()
+        lignes = services._rag.base.c.execute("SELECT * FROM erreurs").fetchall()
         self.assertEqual(len(lignes), 1)
         self.assertEqual(lignes[0]["verdict"], "gaffe")
         self.assertIn("motif:mat_permis", lignes[0]["etiquettes"])
 
     def test_bon_coup_pas_memorise(self):
         self.post("/api/juger", {"fen": chess.STARTING_FEN, "uci": "e2e4"})
-        self.assertEqual(serveur._rag.base.c.execute("SELECT COUNT(*) FROM erreurs").fetchone()[0], 0)
+        self.assertEqual(services._rag.base.c.execute("SELECT COUNT(*) FROM erreurs").fetchone()[0], 0)
 
     def test_fiches_et_rappel_dans_l_explication(self):
         # une erreur passée du même type, sur une autre position
-        serveur._rag.base.noter_erreur("libre", "autre fen", "a1a2", "Ta2", "gaffe", 50, None, None,
+        services._rag.base.noter_erreur("libre", "autre fen", "a1a2", "Ta2", "gaffe", 50, None, None,
                                        ["motif:mat_permis"])
         r = self.post("/api/expliquer", {"fen": B.fen(), "uci": "g8f6"})
         self.assertEqual(r["source"], "niran")
@@ -212,12 +214,12 @@ class TestAPI(unittest.TestCase):
         self.post("/api/retour", {**d, "note": 1}, 400)  # pas encore d'explication en mémoire
         self.post("/api/expliquer", d)
         self.post("/api/retour", {**d, "note": 1})
-        r = serveur._rag.base.c.execute("SELECT * FROM retours").fetchone()
+        r = services._rag.base.c.execute("SELECT * FROM retours").fetchone()
         self.assertEqual((r["note"], r["resume"]), (1, self.rep["resume"]))
         self.assertTrue(r["fiches"])
         # 👎 : la note change, et la prochaine demande refait une explication
         self.post("/api/retour", {**d, "note": -1})
-        self.assertEqual(serveur._rag.base.c.execute("SELECT note FROM retours").fetchone()[0], -1)
+        self.assertEqual(services._rag.base.c.execute("SELECT note FROM retours").fetchone()[0], -1)
         self.post("/api/expliquer", {**d, "essai": 1})
         self.assertEqual(self.cj.call_count, 2)
         self.assertAlmostEqual(self.cj.call_args[0][3], 0.5)

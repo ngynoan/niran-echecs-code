@@ -24,6 +24,7 @@ from rag.base import Base
 from rag.indexation import lire_fiches
 from rag.recherche import RAG
 from tests.test_explication import B, M, V_GAFFE, FausseNiran
+from serveur import services
 
 DICO = BASE_DIR / "static" / "i18n" / "en.json"
 
@@ -117,16 +118,16 @@ class TestAPILangue(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp(prefix="niran_langue_api_"))
-        cls.ancien = serveur._rag
-        serveur._rag = RAG(Base(cls.dir / "api.db"), None)
-        serveur._rag.indexer()
+        cls.ancien = services._rag
+        services._rag = RAG(Base(cls.dir / "api.db"), None)
+        services._rag.indexer()
         cls.c = serveur.app.test_client()
 
     @classmethod
     def tearDownClass(cls):
         serveur.fermer()  # le service des parties tient la base temporaire : il repart de zéro
-        serveur._rag.base.fermer()
-        serveur._rag = cls.ancien
+        services._rag.base.fermer()
+        services._rag = cls.ancien
         shutil.rmtree(cls.dir, ignore_errors=True)
 
     def setUp(self):
@@ -154,20 +155,20 @@ class TestAPILangue(unittest.TestCase):
     def test_langue_de_l_installateur(self):
         """Premier lancement d'une copie installée : la langue de son installateur (langue.ini), gardée ensuite ;
         un choix du joueur l'emporte toujours."""
-        with serveur._rag.base.tx() as c:
+        with services._rag.base.tx() as c:
             c.execute("DELETE FROM reglages WHERE cle = 'langue'")
         with mock.patch.object(i18n, "langue_installation", return_value="ja"):
             self.assertIn('<html lang="ja">', self.c.get("/").get_data(as_text=True))
-        self.assertEqual(serveur._rag.base.reglage("langue"), "ja")  # gardée : langue.ini n'est plus lu
+        self.assertEqual(services._rag.base.reglage("langue"), "ja")  # gardée : langue.ini n'est plus lu
         with mock.patch.object(i18n, "langue_installation", return_value="de") as ini:
             self.c.post("/api/reglages", json={"langue": "en"})
             self.assertIn('<html lang="en">', self.c.get("/").get_data(as_text=True))
             ini.assert_not_called()
-        with serveur._rag.base.tx() as c:
+        with services._rag.base.tx() as c:
             c.execute("DELETE FROM reglages WHERE cle = 'langue'")
         with mock.patch.object(i18n, "langue_installation", return_value=""):  # ce PC : pas d'installateur
             self.assertIn('<html lang="fr">', self.c.get("/").get_data(as_text=True))
-        self.assertEqual(serveur._rag.base.reglage("langue", "rien"), "rien")
+        self.assertEqual(services._rag.base.reglage("langue", "rien"), "rien")
 
     def test_termes_allemands(self):
         self.c.post("/api/reglages", json={"langue": "de"})

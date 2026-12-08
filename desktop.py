@@ -19,8 +19,8 @@ if getattr(sys, "frozen", False) and (sys.stdout is None or sys.stderr is None):
 import webview  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
 
-import app as serveur  # noqa: E402
 import niran_client  # noqa: E402
+import serveur  # noqa: E402
 from rag import embeddings  # noqa: E402
 
 TITRE = "Niran Échecs"
