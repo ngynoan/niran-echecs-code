@@ -1,0 +1,27 @@
+[project]
+name = "niran-echecs"
+dynamic = ["version"]
+description = "Coach d'échecs local et gratuit : Stockfish juge, Niran (llama.cpp + Gemma) explique."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "chess",
+    "flask",
+    "pywebview",
+    "sqlite-vec",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pyflakes",
+    "pyinstaller",
+]
+
+# Pas de paquet installable : l'application se lance depuis le dossier (python app.py / desktop.py).
+[tool.setuptools]
+py-modules = []
+
+[tool.setuptools.dynamic]
+version = { file = "version.txt" }
